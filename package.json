@@ -2,6 +2,10 @@
 	"name": "vibehoc",
 	"type": "module",
 	"private": true,
+	"scripts": {
+		"start": "./start.sh",
+		"server": "bun server.ts"
+	},
 	"dependencies": {
 		"@oh-my-pi/pi-coding-agent": "^17.2.1"
 	}
