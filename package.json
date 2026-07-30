@@ -1,0 +1,8 @@
+{
+	"name": "vibehoc",
+	"type": "module",
+	"private": true,
+	"dependencies": {
+		"@oh-my-pi/pi-coding-agent": "^17.2.1"
+	}
+}

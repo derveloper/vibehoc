@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ping</title>
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body {
+      display: grid;
+      place-items: center;
+      min-height: 100vh;
+      margin: 0;
+      overflow: hidden;
+      background: #050505;
+      color: #b7ff3c;
+      font-family: Impact, Haettenschweiler, "Arial Narrow Bold", sans-serif;
+      transition: background 100ms ease;
+    }
+    body.flash { background: #b7ff3c; color: #111808; }
+    h1 { margin: 0; font-size: min(31vw, 17rem); letter-spacing: .06em; }
+  </style>
+</head>
+<body>
+  <h1>PING</h1>
+  <script src="/vibehoc-sdk.js"></script>
+  <script>
+    vibehoc.onVoice(text => {
+      if (!/^ping[.!]?$/i.test(text.trim())) return false;
+      vibehoc.beep({});
+      document.body.classList.add("flash");
+      setTimeout(() => document.body.classList.remove("flash"), 130);
+      vibehoc.speak("pong");
+      return true;
+    });
+  </script>
+</body>
+</html>

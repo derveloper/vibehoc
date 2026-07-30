@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>VibeHoc</title>
+  <link rel="stylesheet" href="/shell/shell.css">
+</head>
+<body>
+  <main class="shell">
+    <header class="statusbar">
+      <div class="brand" aria-label="VibeHoc">VIBE<span>HOC</span></div>
+      <div class="mic-status" aria-live="polite">
+        <i id="micdot" class="dot off"></i>
+        <span id="miclabel">Mikrofon aus</span>
+      </div>
+      <div class="app-status">App: <strong id="apptitle">keine</strong></div>
+      <div id="toolstatus" class="tool-status" aria-live="polite"></div>
+      <button id="mutebutton" class="mute-button" type="button" aria-label="Mikrofon stummschalten" title="Mikrofon stummschalten">🎤</button>
+    </header>
+
+    <section class="stage" aria-label="Aktive App">
+      <iframe id="appframe" title="Aktive VibeHoc App" hidden></iframe>
+      <section id="startcard" class="start-card">
+        <p class="eyebrow">SPRACHWERKZEUG</p>
+        <h1>Was bauen wir heute?</h1>
+        <p>Öffne eine App oder sag dem Agenten, was du brauchst.</p>
+        <div id="appchips" class="app-chips" aria-label="Verfügbare Apps"></div>
+      </section>
+      <aside id="progresspanel" class="progress-panel" data-visible="false" aria-live="polite">
+        <div class="progress-head"><i class="dot working"></i><span id="progresstitle">Agent arbeitet…</span></div>
+        <div id="progresssteps" class="progress-steps"></div>
+        <div id="progresslive" class="progress-live"></div>
+      </aside>
+    </section>
+
+    <section class="console" aria-label="Sprachkonsole">
+      <details id="logpanel" class="log-panel">
+        <summary>Transkript <span id="connectionstatus">verbindet…</span></summary>
+        <div id="transcriptlog" class="transcript-log" aria-live="polite"></div>
+      </details>
+      <form id="textform" class="text-row">
+        <input id="textinput" type="text" autocomplete="off" placeholder="Tippen statt sprechen…" aria-label="Text an VibeHoc senden">
+        <button type="submit">Senden</button>
+      </form>
+    </section>
+  </main>
+  <script type="module" src="/shell/shell.js"></script>
+</body>
+</html>

@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fitness Timer</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body {
+    display: grid;
+    place-items: center;
+    min-height: 100vh;
+    margin: 0;
+    overflow: hidden;
+    background: #090b10;
+    color: #e8e8e8;
+    font-family: Impact, Haettenschweiler, "Arial Narrow Bold", sans-serif;
+    transition: background 150ms ease;
+  }
+  body.work { background: #1a2a08; color: #b7ff3c; }
+  body.rest { background: #1a0c08; color: #ff9c3c; }
+  body.flash { filter: brightness(1.6); }
+  .wrap { text-align: center; width: 100%; padding: 2vw; }
+  .phase { font-size: min(10vw, 6rem); letter-spacing: .08em; margin-bottom: 1vh; opacity: .9; }
+  .num { font-size: min(45vw, 26rem); line-height: .9; margin: 0; }
+  .rounds { font-size: min(6vw, 3.5rem); opacity: .8; margin-top: 1vh; }
+  .profile { font-size: min(4vw, 2.2rem); opacity: .7; margin-top: .5vh; letter-spacing: .04em; }
+  .hint { font-size: min(3vw, 1.6rem); opacity: .5; margin-top: 3vh; font-family: sans-serif; letter-spacing: normal; }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="phase" id="phase">BEREIT</div>
+    <div class="num" id="num">--</div>
+    <div class="rounds" id="rounds"></div>
+    <div class="profile" id="profileName"></div>
+    <div class="hint">„starte mit vierzig Sekunden und zehn Sekunden Pause“ · „speichere als kraft“ · „starte profil kraft“ · „stop“ · „weiter“</div>
+  </div>
+  <script src="/vibehoc-sdk.js"></script>
+  <script>
+    const phaseEl = document.getElementById("phase");
+    const numEl = document.getElementById("num");
+    const roundsEl = document.getElementById("rounds");
+    const profileNameEl = document.getElementById("profileName");
+
+    const NUM_WORDS = {
+      "null":0,"ein":1,"eine":1,"eins":1,"zwei":2,"drei":3,"vier":4,"fünf":5,"funf":5,
+      "sechs":6,"sieben":7,"acht":8,"neun":9,"zehn":10,"elf":11,"zwölf":12,"zwolf":12,
+      "dreizehn":13,"vierzehn":14,"fünfzehn":15,"funfzehn":15,"sechzehn":16,"siebzehn":17,
+      "achtzehn":18,"neunzehn":19,"zwanzig":20,"dreißig":30,"dreissig":30,"vierzig":40,
+      "fünfzig":50,"funfzig":50,"sechzig":60,"siebzig":70,"achtzig":80,"neunzig":90,"hundert":100
+    };
+    const TENS = {"zwanzig":20,"dreißig":30,"dreissig":30,"vierzig":40,"fünfzig":50,"funfzig":50,
+      "sechzig":60,"siebzig":70,"achtzig":80,"neunzig":90};
+    const ONES = {"ein":1,"eine":1,"eins":1,"zwei":2,"drei":3,"vier":4,"fünf":5,"funf":5,
+      "sechs":6,"sieben":7,"acht":8,"neun":9};
+
+    function wordToNumber(tok) {
+      tok = tok.toLowerCase();
+      if (/^\d+$/.test(tok)) return parseInt(tok, 10);
+      if (tok in NUM_WORDS) return NUM_WORDS[tok];
+      const m = tok.match(/^(ein|eine|eins|zwei|drei|vier|fünf|funf|sechs|sieben|acht|neun)und(zwanzig|dreißig|dreissig|vierzig|fünfzig|funfzig|sechzig|siebzig|achtzig|neunzig)$/);
+      if (m) return ONES[m[1]] + TENS[m[2]];
+      return null;
+    }
+
+    function extractNumbers(text) {
+      const words = text.toLowerCase().replace(/[.,!?]/g, "").split(/\s+/);
+      const out = [];
+      for (let i = 0; i < words.length; i++) {
+        const n = wordToNumber(words[i]);
+        if (n !== null) out.push({ value: n, i });
+      }
+      return out;
+    }
+
+    let workSec = null, restSec = null, totalRounds = null, currentProfile = null;
+    let mode = "idle"; // idle | work | rest
+    let remaining = 0;
+    let round = 0;
+    let tickHandle = null;
+
+    try {
+      const saved = JSON.parse(localStorage.getItem("fitness-timer-settings") || "null");
+      if (saved && saved.workSec && saved.restSec) { workSec = saved.workSec; restSec = saved.restSec; totalRounds = saved.totalRounds || null; }
+    } catch (e) {}
+
+    function saveSettings() {
+      localStorage.setItem("fitness-timer-settings", JSON.stringify({ workSec, restSec, totalRounds }));
+    }
+
+    let profiles = {};
+    try { profiles = JSON.parse(localStorage.getItem("fitness-timer-profiles") || "{}"); } catch (e) {}
+    let lastProfile = null;
+    try { lastProfile = localStorage.getItem("fitness-timer-last-profile") || null; } catch (e) {}
+
+    function saveProfiles() {
+      localStorage.setItem("fitness-timer-profiles", JSON.stringify(profiles));
+    }
+
+    function render() {
+      numEl.textContent = mode === "idle" ? "--" : String(remaining);
+      phaseEl.textContent = mode === "work" ? "ARBEIT" : mode === "rest" ? "PAUSE" : mode === "prep" ? "GLEICH GEHT'S LOS" : "BEREIT";
+      roundsEl.textContent = round > 0 ? (totalRounds ? `Runde ${round} von ${totalRounds}` : `Runde ${round}`) : (totalRounds ? `Ziel: ${totalRounds} Runden` : "");
+      profileNameEl.textContent = currentProfile ? `Profil: ${currentProfile}` : "";
+      document.body.classList.toggle("work", mode === "work");
+      document.body.classList.toggle("rest", mode === "rest" || mode === "prep");
+    }
+
+    function flash() {
+      document.body.classList.add("flash");
+      setTimeout(() => document.body.classList.remove("flash"), 130);
+    }
+
+    function stopTimer() {
+      if (tickHandle) { clearInterval(tickHandle); tickHandle = null; }
+      mode = "idle";
+      render();
+    }
+
+    const PREP_SEC = 5;
+
+    function enterPhase(next) {
+      mode = next;
+      remaining = next === "work" ? workSec : next === "rest" ? restSec : PREP_SEC;
+      if (next === "work") {
+        if (totalRounds && round >= totalRounds) {
+          stopTimer();
+          vibehoc.speak(`Fertig, ${totalRounds} Runden geschafft.`);
+          return;
+        }
+        round++;
+      }
+      flash();
+      vibehoc.beep({ freq: next === "work" ? 880 : 440, ms: 150, count: next === "work" ? 2 : 1 });
+      vibehoc.speak(next === "work" ? `Runde ${round}. Los.` : next === "rest" ? "Pause." : "Fertig machen.");
+      render();
+    }
+
+    function tick() {
+      remaining--;
+      if (remaining <= 0) {
+        if (mode === "prep") { enterPhase("work"); return; }
+        enterPhase(mode === "work" ? "rest" : "work");
+        return;
+      }
+      if (remaining <= 3 && remaining > 0) {
+        vibehoc.beep({ freq: 660, ms: 60, count: 1 });
+      }
+      render();
+    }
+
+    function startTimer() {
+      if (!workSec || !restSec) return false;
+      if (tickHandle) clearInterval(tickHandle);
+      round = 0;
+      enterPhase("prep");
+      tickHandle = setInterval(tick, 1000);
+      return true;
+    }
+
+    function resumeTimer() {
+      if (!workSec || !restSec) return false;
+      if (tickHandle) return true;
+      if (mode === "idle") return startTimer();
+      tickHandle = setInterval(tick, 1000);
+      vibehoc.speak("weiter");
+      return true;
+    }
+
+    vibehoc.onVoice(text => {
+      const t = text.trim().toLowerCase();
+
+      if (/\b(stop|stopp|halt|anhalten|beenden)\b/.test(t)) {
+        if (mode === "idle" && !tickHandle) return false;
+        stopTimer();
+        vibehoc.speak(`Gestoppt nach ${round} Runden.`);
+        return true;
+      }
+
+      if (/\b(weiter|fortsetzen|resume|los geht'?s)\b/.test(t) && !/sekunden/.test(t)) {
+        return resumeTimer();
+      }
+
+      const deleteMatch = t.match(/(?:lösche|löschen|lösch)\s+(?:das\s+)?(?:letzte\s+)?profil(?:\s+([a-zäöüß]+))?/);
+      if (deleteMatch) {
+        const name = deleteMatch[1] || lastProfile;
+        if (name && profiles[name]) {
+          delete profiles[name];
+          saveProfiles();
+          if (lastProfile === name) { lastProfile = null; localStorage.removeItem("fitness-timer-last-profile"); }
+          vibehoc.speak(`Profil ${name} gelöscht.`);
+        } else {
+          vibehoc.speak("Kein Profil zum Löschen gefunden.");
+        }
+        return true;
+      }
+
+      const saveMatch = t.match(/speicher[e]?\s+(?:das\s+)?(?:als\s+|profil\s+)?([a-zäöüß]+)/);
+      if (saveMatch && workSec && restSec) {
+        const name = saveMatch[1];
+        profiles[name] = { workSec, restSec, totalRounds };
+        saveProfiles();
+        lastProfile = name;
+        localStorage.setItem("fitness-timer-last-profile", name);
+        vibehoc.speak(`Profil ${name} gespeichert.`);
+        return true;
+      }
+
+      const loadMatch = t.match(/(?:lade|starte)\s+profil\s+([a-zäöüß]+)|profil\s+([a-zäöüß]+)/);
+      if (loadMatch) {
+        const name = loadMatch[1] || loadMatch[2];
+        const p = profiles[name];
+        if (p) {
+          workSec = p.workSec; restSec = p.restSec; totalRounds = p.totalRounds; currentProfile = name;
+          vibehoc.speak(totalRounds
+            ? `Profil ${name}: ${workSec} Sekunden Arbeit, ${restSec} Sekunden Pause, ${totalRounds} Runden.`
+            : `Profil ${name}: ${workSec} Sekunden Arbeit, ${restSec} Sekunden Pause.`);
+          saveSettings();
+          startTimer();
+          return true;
+        }
+        vibehoc.speak(`Profil ${name} nicht gefunden.`);
+        return true;
+      }
+
+      const wantsStart = /\b(starte|start|beginne|beginn)\b/.test(t);
+      const words = t.replace(/[.,!?]/g, "").split(/\s+/);
+      let nums = extractNumbers(t);
+      const hasArbeit = /\barbeit\b/.test(t);
+      const hasPause = /\bpause\b/.test(t);
+      const roundIdx = words.findIndex(w => /^runden?$/.test(w));
+
+      let newTotalRounds = totalRounds;
+      if (roundIdx >= 0 && nums.length) {
+        let closest = null, dist = Infinity;
+        for (const n of nums) {
+          const d = Math.abs(n.i - roundIdx);
+          if (d < dist) { dist = d; closest = n; }
+        }
+        if (closest) {
+          newTotalRounds = closest.value;
+          nums = nums.filter(n => n !== closest);
+        }
+      }
+
+      if (roundIdx >= 0 && newTotalRounds !== totalRounds && nums.length < 2) {
+        totalRounds = newTotalRounds;
+        currentProfile = null;
+        saveSettings();
+        if (wantsStart && workSec && restSec) {
+          startTimer();
+          return true;
+        }
+        vibehoc.speak(`${totalRounds} Runden gemerkt.`);
+        return true;
+      }
+
+      if (wantsStart && nums.length >= 2) {
+        let w = nums[0].value, r = nums[1].value;
+        if (hasArbeit && hasPause) {
+          const arbeitIdx = words.indexOf("arbeit");
+          const pauseIdx = words.indexOf("pause");
+          const scored = nums.map(n => {
+            const dArbeit = arbeitIdx >= 0 ? Math.abs(n.i - arbeitIdx) : Infinity;
+            const dPause = pauseIdx >= 0 ? Math.abs(n.i - pauseIdx) : Infinity;
+            return { value: n.value, label: dArbeit <= dPause ? "arbeit" : "pause" };
+          });
+          const wEntry = scored.find(s => s.label === "arbeit");
+          const rEntry = scored.find(s => s.label === "pause");
+          if (wEntry) w = wEntry.value;
+          if (rEntry) r = rEntry.value;
+        }
+        workSec = w;
+        restSec = r;
+        totalRounds = newTotalRounds;
+        currentProfile = null;
+        saveSettings();
+        startTimer();
+        return true;
+      }
+
+      if (wantsStart && workSec && restSec) {
+        totalRounds = newTotalRounds;
+        saveSettings();
+        startTimer();
+        return true;
+      }
+
+      return false;
+    });
+
+    render();
+  </script>
+</body>
+</html>
