@@ -136,14 +136,14 @@ function startStt() {
   }
 }
 
-function requestStt(wav: string): Promise<string> {
+function requestStt(wav: string, prompt: string): Promise<string> {
   const stdin = stt?.stdin;
   if (!sttReady || !stdin) return Promise.reject(new Error("STT lädt noch"));
   const id = ++requestId;
   const deferred = Promise.withResolvers<string>();
   pending.set(id, deferred);
   try {
-    stdin.write(`${JSON.stringify({ id, wav })}\n`);
+    stdin.write(`${JSON.stringify({ id, wav, prompt })}\n`);
   } catch (error) {
     pending.delete(id);
     deferred.reject(error instanceof Error ? error : new Error("STT-Anfrage fehlgeschlagen"));
@@ -223,12 +223,22 @@ async function serveFile(path: string) {
   }
 }
 
+async function sttPrompt(): Promise<string> {
+  const names = (await appManifests())
+    .flatMap((manifest) => {
+      const entry = manifest as { name?: unknown; aliases?: unknown };
+      const aliases = Array.isArray(entry.aliases) ? entry.aliases : [];
+      return [entry.name, ...aliases].filter((value) => typeof value === "string") as string[];
+    });
+  return `Sprachbefehle: Agent, App, Karl, VibeHoc, öffne, schließe, stopp. Apps: ${[...new Set(names)].join(", ")}.`;
+}
+
 async function handleAudio(socket: Socket, pcm: Uint8Array) {
   if (!sttReady) return send(socket, { type: "error", text: "STT lädt noch" });
   const wav = join(tmpdir(), `vibehoc-${Date.now()}-${++audioId}.wav`);
   try {
     await Bun.write(wav, wavFile(pcm));
-    broadcast({ type: "transcript", text: await requestStt(wav) });
+    broadcast({ type: "transcript", text: await requestStt(wav, await sttPrompt()) });
   } catch (error) {
     console.error("Transkription fehlgeschlagen:", error);
     send(socket, { type: "error", text: "Transkription fehlgeschlagen" });

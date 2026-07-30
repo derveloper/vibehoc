@@ -10,12 +10,13 @@ import mlx_whisper
 MODEL = os.environ.get("VIBEHOC_STT_MODEL", "mlx-community/whisper-large-v3-turbo")
 
 
-def transcribe(wav_path: str) -> str:
+def transcribe(wav_path: str, prompt: str | None = None) -> str:
     out = mlx_whisper.transcribe(
         wav_path,
         path_or_hf_repo=MODEL,
         language="de",
         condition_on_previous_text=False,
+        initial_prompt=prompt or None,
         verbose=False,
     )
     return out.get("text", "").strip()
@@ -49,7 +50,7 @@ def main() -> None:
         request_id = request.get("id") if isinstance(request, dict) else None
         try:
             wav_path = request["wav"]
-            text = transcribe(wav_path)
+            text = transcribe(wav_path, request.get("prompt"))
             response = {"id": request_id, "text": text}
         except Exception as error:
             response = {"id": request_id, "error": str(error)}
