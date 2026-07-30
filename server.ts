@@ -243,7 +243,8 @@ async function handleAudio(socket: Socket, pcm: Uint8Array) {
     console.error("Transkription fehlgeschlagen:", error);
     send(socket, { type: "error", text: "Transkription fehlgeschlagen" });
   } finally {
-    await rm(wav, { force: true }).catch(() => undefined);
+    // VIBEHOC_KEEP_WAV=1 behält Aufnahmen für ein Real-A/B des STT-Bias (mit/ohne prompt).
+    if (!process.env.VIBEHOC_KEEP_WAV) await rm(wav, { force: true }).catch(() => undefined);
   }
 }
 
