@@ -142,6 +142,11 @@
       remaining--;
       if (remaining <= 0) {
         if (mode === "prep") { enterPhase("work"); return; }
+        if (mode === "work" && totalRounds && round >= totalRounds) {
+          stopTimer();
+          vibehoc.speak(`Fertig, ${totalRounds} Runden geschafft.`);
+          return;
+        }
         enterPhase(mode === "work" ? "rest" : "work");
         return;
       }
