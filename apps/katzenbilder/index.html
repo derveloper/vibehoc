@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Katzenbilder</title>
+<style>
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    background: #0a0a0a;
+    color: #fff;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    overflow: hidden;
+  }
+  #wrap {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+  #title {
+    font-size: 6vw;
+    font-weight: 800;
+    margin-bottom: 3vh;
+    letter-spacing: 0.02em;
+    text-shadow: 0 0 20px rgba(255,255,255,0.15);
+  }
+  #imgBox {
+    width: 86vw;
+    height: 66vh;
+    border-radius: 24px;
+    overflow: hidden;
+    background: #1a1a1a;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 0 40px rgba(255,255,255,0.08);
+    border: 2px solid #2a2a2a;
+  }
+  #catImg {
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+    display: block;
+  }
+  #status {
+    margin-top: 3vh;
+    font-size: 3.2vw;
+    color: #9a9a9a;
+  }
+  #loading {
+    font-size: 4vw;
+    color: #888;
+  }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="title">🐱 Katzenbilder</div>
+  <div id="imgBox">
+    <img id="catImg" alt="Katzenbild" style="display:none;">
+    <div id="loading">Lade Katzenbild ...</div>
+  </div>
+  <div id="status">Sag "nächstes Bild" oder "alle zehn Sekunden ein neues Bild".</div>
+</div>
+
+<script src="/vibehoc-sdk.js"></script>
+<script>
+(function () {
+  const img = document.getElementById('catImg');
+  const loading = document.getElementById('loading');
+  const status = document.getElementById('status');
+  let autoTimer = null;
+
+  const NUM_WORDS = {
+    'null': 0, 'ein': 1, 'eins': 1, 'eine': 1, 'zwei': 2, 'drei': 3, 'vier': 4,
+    'fünf': 5, 'fuenf': 5, 'sechs': 6, 'sieben': 7, 'acht': 8, 'neun': 9, 'zehn': 10,
+    'elf': 11, 'zwölf': 12, 'zwoelf': 12, 'dreizehn': 13, 'vierzehn': 14, 'fünfzehn': 15,
+    'fuenfzehn': 15, 'sechzehn': 16, 'siebzehn': 17, 'achtzehn': 18, 'neunzehn': 19,
+    'zwanzig': 20, 'dreißig': 30, 'dreissig': 30, 'vierzig': 40, 'fünfzig': 50, 'fuenfzig': 50,
+    'sechzig': 60, 'siebzig': 70, 'achtzig': 80, 'neunzig': 90, 'hundert': 100
+  };
+
+  function parseGermanNumber(text) {
+    const digitMatch = text.match(/\d+/);
+    if (digitMatch) return parseInt(digitMatch[0], 10);
+    const tens = ['zwanzig', 'dreißig', 'dreissig', 'vierzig', 'fünfzig', 'fuenfzig', 'sechzig', 'siebzig', 'achtzig', 'neunzig'];
+    for (const tenWord of tens) {
+      const idx = text.indexOf(tenWord);
+      if (idx !== -1) {
+        const tenVal = NUM_WORDS[tenWord];
+        const before = text.slice(0, idx);
+        const unitMatch = before.match(/(ein|zwei|drei|vier|fünf|fuenf|sechs|sieben|acht|neun)und$/);
+        if (unitMatch) return tenVal + NUM_WORDS[unitMatch[1]];
+        return tenVal;
+      }
+    }
+    for (const word of Object.keys(NUM_WORDS)) {
+      if (new RegExp('\\b' + word + '\\b').test(text)) return NUM_WORDS[word];
+    }
+    return null;
+  }
+
+  function loadNewCat() {
+    img.style.display = 'none';
+    loading.style.display = 'block';
+    loading.textContent = 'Lade Katzenbild ...';
+    const url = 'https://cataas.com/cat?_=' + Date.now() + Math.random();
+    const tmp = new Image();
+    tmp.onload = function () {
+      img.src = url;
+      img.style.display = 'block';
+      loading.style.display = 'none';
+      localStorage.setItem('katzenbilder_last_url', url);
+    };
+    tmp.onerror = function () {
+      loading.textContent = 'Katzenbild konnte nicht geladen werden.';
+    };
+    tmp.src = url;
+  }
+
+  function setAutoInterval(seconds) {
+    if (autoTimer) {
+      clearInterval(autoTimer);
+      autoTimer = null;
+    }
+    if (seconds && seconds > 0) {
+      localStorage.setItem('katzenbilder_interval_sec', String(seconds));
+      autoTimer = setInterval(loadNewCat, seconds * 1000);
+      status.textContent = 'Automatisch alle ' + seconds + ' Sekunden ein neues Bild.';
+    } else {
+      localStorage.removeItem('katzenbilder_interval_sec');
+      status.textContent = 'Sag "nächstes Bild" oder "alle zehn Sekunden ein neues Bild".';
+    }
+  }
+
+  // Restore last image seamlessly, then always fetch a fresh one on load.
+  const lastUrl = localStorage.getItem('katzenbilder_last_url');
+  if (lastUrl) {
+    img.src = lastUrl;
+    img.style.display = 'block';
+    loading.style.display = 'none';
+  }
+  const savedInterval = parseInt(localStorage.getItem('katzenbilder_interval_sec') || '0', 10);
+  loadNewCat();
+  if (savedInterval > 0) {
+    setAutoInterval(savedInterval);
+  }
+
+  if (window.vibehoc && typeof vibehoc.onVoice === 'function') {
+    vibehoc.onVoice(function (text) {
+      const t = (text || '').toLowerCase();
+      const isStopAuto =
+        (t.includes('automatik') && (t.includes('aus') || t.includes('stopp') || t.includes('beenden'))) ||
+        t.includes('kein automatisches bild') ||
+        (t.includes('stopp') && t.includes('automatisch'));
+      const isAutoCommand =
+        t.includes('alle') && t.includes('sekunde') && (t.includes('bild') || t.includes('katze'));
+      const isNextCommand =
+        t.includes('nächstes bild') ||
+        t.includes('naechstes bild') ||
+        t.includes('neues bild') ||
+        t.includes('neue katze') ||
+        t.includes('anderes bild') ||
+        t.includes('nächste katze') ||
+        t.includes('naechste katze') ||
+        (t.includes('katze') && (t.includes('neu') || t.includes('nächst') || t.includes('naechst') || t.includes('ander')));
+
+      if (isStopAuto) {
+        setAutoInterval(0);
+        if (window.vibehoc && typeof vibehoc.speak === 'function') {
+          vibehoc.speak('Automatischer Wechsel gestoppt.');
+        }
+        return true;
+      }
+
+      if (isAutoCommand) {
+        const seconds = parseGermanNumber(t);
+        if (seconds && seconds > 0) {
+          setAutoInterval(seconds);
+          if (window.vibehoc && typeof vibehoc.speak === 'function') {
+            vibehoc.speak('Alle ' + seconds + ' Sekunden ein neues Katzenbild.');
+          }
+          return true;
+        }
+      }
+
+      if (isNextCommand) {
+        loadNewCat();
+        if (window.vibehoc && typeof vibehoc.speak === 'function') {
+          vibehoc.speak('Neues Katzenbild.');
+        }
+        if (window.vibehoc && typeof vibehoc.beep === 'function') {
+          vibehoc.beep({ freq: 880, ms: 80, count: 1 });
+        }
+        return true;
+      }
+      return false;
+    });
+  }
+})();
+</script>
+</body>
+</html>

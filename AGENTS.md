@@ -20,7 +20,7 @@ Builder events stream back as WS frames (`agent_delta`, `agent_turn_end`, `tool_
 ## Key files
 
 - `server.ts` — Bun.serve on 127.0.0.1:4224: static routes, WS hub, STT child (respawn ≤3/60 s), builder bridge. WS/STT/manifest contracts live here in code.
-- `agent.ts` — `createAgentSession` wiring (autoApprove, no extensions/skills/rules/contextFiles, no MCP/LSP, thinking low), custom tools `vibehoc_open_app`/`vibehoc_reload`/`vibehoc_list_apps`, `BUILDER_PROMPT`.
+- `agent.ts` — `createAgentSession` wiring (autoApprove, no extensions/skills/rules/contextFiles, no MCP/LSP, thinking low), custom tools `vibehoc_open_app`/`vibehoc_close_app`/`vibehoc_reload`/`vibehoc_list_apps`, `BUILDER_PROMPT`.
 - `stt-daemon.py` — persistent mlx-whisper worker; request `{"id","wav","prompt"?}` → `{"id","text"}`; `{"ready":true}` after warmup; stderr for logs.
 - `shell/shell.js` — WS client, mic pipeline, routing, app/iframe management. `shell/tts.js` — speechSynthesis + suppress hooks. `shell/progress.js` — right-side progress rail. `shell/vibehoc-sdk.js` — iframe API (`onVoice`/`speak`/`beep` relay).
 - `apps/<slug>/{manifest.json,index.html}` — micro-apps; manifest `{name, slug, aliases[], description}`, slug `[a-z0-9-]+`.

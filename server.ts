@@ -296,6 +296,10 @@ const builder = await createBuilder({
     activeApp = slug;
     broadcast({ type: "open_app", slug });
   },
+  onCloseApp: () => {
+    activeApp = null;
+    broadcast({ type: "close_app" });
+  },
   onAppsChanged: () => broadcast({ type: "apps_changed" }),
 });
 

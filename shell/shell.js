@@ -373,6 +373,7 @@ function handleServerFrame(message) {
       break;
     }
     case "open_app": openApp(message.slug); break;
+    case "close_app": closeApp(); break;
     case "apps_changed": loadApps(true); break;
     case "tool_activity":
       toolActivity = `${String(message.name || "Werkzeug")}: ${message.phase === "start" ? "läuft" : "fertig"}`;

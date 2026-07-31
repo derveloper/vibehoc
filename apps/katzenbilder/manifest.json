@@ -1,0 +1,6 @@
+{
+  "name": "Katzenbilder",
+  "slug": "katzenbilder",
+  "aliases": ["katzen", "katzenbilder", "katzen app", "cats"],
+  "description": "Zeigt zufällige Katzenbilder an, per Sprache wechselbar."
+}
